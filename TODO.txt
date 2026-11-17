@@ -1,0 +1,5 @@
+TODO:
+1. Fix fly vision
+2. Make maze generation more interactive
+  1) Add a feature to draw your own mazes
+3. Clean up project structure
