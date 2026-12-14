@@ -8,7 +8,8 @@ const raw = gunzipSync(Buffer.from(readFileSync(new URL('./brain.b64.txt', impor
 const net = parseNet(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
 const [n, smellEach, seeEach, mazeSeed, flySeed, size = 3, limit = 90] = process.argv.slice(2).map(Number);
 const P = { smellFood: process.env.NOSMELL ? false : true, smellEach: !!smellEach, seeEach: !!seeEach, trail: 100, sens: 100, follow: !!process.env.FOLLOW };
-const p = { steerGain: +(process.env.GAIN ?? 2), wander: +(process.env.WANDER ?? 0.5), speed: 8, followGain: process.env.FOLLOW ? +process.env.FOLLOW : 0 };
+const p = { steerGain: +(process.env.GAIN ?? 2), wander: +(process.env.WANDER ?? 0.5), speed: 8, followGain: process.env.FOLLOW ? +process.env.FOLLOW : 0,
+  vision: !!process.env.VISION, visionGain: +(process.env.VISION || 1) };  // VISION=1 switches on basic vision
 const BODY_DT = 0.01, nSteps = 20;
 const world = new World({ w: size, h: size, complexity: 0.1, seed: mazeSeed });
 const flies = [], brains = [];

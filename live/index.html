@@ -112,7 +112,7 @@
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
-<div id="loading"><div><b>Loading the fly brain</b><span class="hint" id="loadmsg">22,534 neurons and 3.1 million synapses from the FlyWire connectome</span><progress id="loadbar" max="4" value="0"></progress></div></div>
+<div id="loading"><div><b>Loading the fly brain</b><span class="hint" id="loadmsg">29,996 neurons and 4.3 million synapses from the FlyWire connectome</span><progress id="loadbar" max="4" value="0"></progress></div></div>
 
 <div id="app">
   <header>
@@ -156,7 +156,10 @@
       <div class="row"><label for="sens">Smell sensitivity</label><input type="range" id="sens" min="0" max="200" value="100"><output id="sens_o">100%</output></div>
       <div class="row"><label for="steerGain">Steering strength</label><input type="range" id="steerGain" min="0" max="8" step="0.5" value="2"><output id="steerGain_o">2</output></div>
       <div class="row"><label for="wander">Random wandering</label><input type="range" id="wander" min="0" max="3" step="0.1" value="0.5"><output id="wander_o">0.5</output></div>
-      <p class="hint">These three change the flies right away. The ones below apply when you press New flies.</p>
+      <div class="check"><input type="checkbox" id="vision"><label for="vision">Basic vision: avoid walls, don't spin</label></div>
+      <div class="row"><label for="visionGain">Vision strength</label><input type="range" id="visionGain" min="0" max="3" step="0.1" value="1"><output id="visionGain_o">1.0</output></div>
+      <p class="hint">Basic vision is an added rule on top of the brain (looking at walls and steadying the heading), not the copied wiring.</p>
+      <p class="hint">The settings above change the flies right away. The ones below apply when you press New flies.</p>
       <div class="row"><label for="fatigue">Synapse fatigue</label><input type="range" id="fatigue" min="0.1" max="0.9" step="0.05" value="0.5"><output id="fatigue_o">0.50</output></div>
       <div class="row"><label for="indiv">Individuality</label><input type="range" id="indiv" min="0" max="2" step="0.1" value="0.5"><output id="indiv_o">0.5 mV</output></div>
       <div class="check"><input type="checkbox" id="precise"><label for="precise">Precise timing (0.25 ms steps, slower)</label></div>
@@ -209,11 +212,12 @@ const P = {};
 const sliders = {
   mazeSize: v => `${v}x${v}`, complexity: v => `${v}%`, nFlies: v => v, packSize: v => v, trail: v => `${v}%`,
   walk: v => `${v} mm/s`, sens: v => `${v}%`, steerGain: v => v, wander: v => (+v).toFixed(1), fatigue: v => (+v).toFixed(2),
-  indiv: v => `${(+v).toFixed(1)} mV`, limit: v => `${v} s`, noSmell: v => v,
+  indiv: v => `${(+v).toFixed(1)} mV`, limit: v => `${v} s`, noSmell: v => v, visionGain: v => (+v).toFixed(1),
 };
 function readControls() {
   for (const k of Object.keys(sliders)) { P[k] = +$(k).value; $(k + '_o').textContent = sliders[k]($(k).value); }
   P.smellEach = $('smellEach').checked; P.seeEach = $('seeEach').checked; P.follow = $('follow').checked; P.smellFood = $('smellFood').checked; P.precise = $('precise').checked;
+  P.vision = $('vision').checked;
   P.autorace = $('autorace').checked;
   P.silenced = [...document.querySelectorAll('#silence input:checked')].map(c => +c.value);
 }
@@ -332,7 +336,7 @@ async function stepAll() {
   const replies = await Promise.all(workers.map((w, i) =>
     Object.keys(drives[i]).length ? call(w, { type: 'step', seq, nSteps, drives: drives[i], record: focus }) : Promise.resolve({ out: {} })));
   simT += BODY_DT;
-  const p = { steerGain: P.steerGain, wander: P.wander, speed: P.walk, followGain: P.follow ? 3 : 0 };
+  const p = { steerGain: P.steerGain, wander: P.wander, speed: P.walk, followGain: P.follow ? 3 : 0, vision: P.vision, visionGain: P.visionGain };
   for (const r of replies) for (const [id, res] of Object.entries(r.out)) {
     const { fly, arenaIdx, local } = flyIndex[id];
     const a = arenas[arenaIdx];
@@ -581,7 +585,7 @@ $('resetbtn').onclick = () => setup(false, false);
 $('newMaze').onclick = () => setup(true, false);
 $('newFlies').onclick = () => setup(false, true);
 for (const k of Object.keys(sliders)) $(k).addEventListener('input', readControls);
-for (const k of ['smellEach', 'seeEach', 'follow', 'smellFood', 'precise', 'autorace']) $(k).addEventListener('change', readControls);
+for (const k of ['smellEach', 'seeEach', 'follow', 'smellFood', 'precise', 'autorace', 'vision']) $(k).addEventListener('change', readControls);
 $('mazeSize').addEventListener('change', () => setup(true, false));
 $('complexity').addEventListener('change', () => setup(true, false));
 $('nFlies').addEventListener('change', () => setup(false, true));
