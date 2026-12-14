@@ -1,5 +1,9 @@
 TODO:
 1. Fix fly vision
+  1) Basic vision (added wall-avoidance rule) is done; the connectome's own vision is still lopsided
+     (fly seen on the left: -36 rad/s turn, on the right: +7 rad/s, about the same as even food smell)
+  2) The trimmed browser brain and the steering readout still depend on the vision recordings
+     (export_web.py keeps all LC neurons; make_readout.py uses calibvis_*.npz)
 2. Make maze generation more interactive
   1) Add a feature to draw your own mazes
 3. Clean up project structure

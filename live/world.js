@@ -130,6 +130,7 @@ export class Fly {
     this.pos = [world.start[0] + (this.rand() - .5) * 1.5, world.start[1] + (this.rand() - .5) * 1.5];
     this.head = this.rand() * 2 * Math.PI;
     this.steer = 0; this.bias = 0; this.followCue = 0; this.dnL = 0; this.dnR = 0;
+    this.omega = 0;  // smoothed rotation rate the fly sees (rad/s), used by the optional basic vision
     this.done = null;
     this.path = [this.pos.slice()];
   }
@@ -137,6 +138,13 @@ export class Fly {
     const c = Math.cos(this.head), s = Math.sin(this.head);
     const tx = this.pos[0] + ANT_AHEAD * c, ty = this.pos[1] + ANT_AHEAD * s;
     return [[tx - ANT_OFFSET * s, ty + ANT_OFFSET * c], [tx + ANT_OFFSET * s, ty - ANT_OFFSET * c]];
+  }
+  // distance (mm) to the nearest wall along a direction relative to the heading, up to VIS_WALL_RANGE
+  look(rel) {
+    const a = this.head + rel, c = Math.cos(a), s = Math.sin(a);
+    for (let d = 0.5; d <= VIS_WALL_RANGE; d += 0.5)
+      if (!this.w.isOpen([this.pos[0] + d * c, this.pos[1] + d * s])) return d;
+    return VIS_WALL_RANGE;
   }
   gauss() { return Math.sqrt(-2 * Math.log(this.rand() + 1e-12)) * Math.cos(2 * Math.PI * this.rand()); }
   // reading: steering signal in spikes/s from the brain; positive turns left
@@ -148,21 +156,50 @@ export class Fly {
     if (this.done !== null) return;
     this.bias += bodyDt / TAU_ADAPT * (this.steer - this.bias);
     // the brain's own steering, plus (if switched on) the added follow channel toward the food mark
-    const turn = Math.max(-MAX_TURN, Math.min(MAX_TURN, p.steerGain * (this.steer - this.bias) + (p.followGain ?? 0) * this.followCue));
-    this.head += turn * bodyDt + p.wander * Math.sqrt(bodyDt) * this.gauss();
+    let turn = p.steerGain * (this.steer - this.bias) + (p.followGain ?? 0) * this.followCue;
+    // optional basic vision (an added rule, not the connectome): steer clear of walls, damp spinning
+    if (p.vision) turn += basicVision(this, p.visionGain ?? 1);
+    turn = Math.max(-MAX_TURN, Math.min(MAX_TURN, turn));
+    const dHead = turn * bodyDt + p.wander * Math.sqrt(bodyDt) * this.gauss();
+    this.head += dHead;
+    this.omega += bodyDt / TAU_OMEGA * (dHead / bodyDt - this.omega);
     const nx = this.pos[0] + p.speed * bodyDt * Math.cos(this.head);
     const ny = this.pos[1] + p.speed * bodyDt * Math.sin(this.head);
     if (this.w.isOpen([nx, ny])) this.pos = [nx, ny];
     else {
       if (this.w.isOpen([nx, this.pos[1]])) this.pos = [nx, this.pos[1]];
       else if (this.w.isOpen([this.pos[0], ny])) this.pos = [this.pos[0], ny];
-      this.head += (this.rand() < .5 ? -1 : 1) * Math.PI / 2;  // turn away from the wall
+      // turn away from the wall: blind flies pick a side at random, seeing flies turn to the more open side
+      let side = this.rand() < .5 ? -1 : 1;
+      if (p.vision) {
+        const dL = this.look(Math.PI / 2), dR = this.look(-Math.PI / 2);
+        if (Math.abs(dL - dR) > 0.5) side = dL > dR ? 1 : -1;
+      }
+      this.head += side * Math.PI / 2;
     }
     if (Math.hypot(this.pos[0] - this.w.exit[0], this.pos[1] - this.w.exit[1]) < CELL_PX * .8) this.done = true;
   }
 }
 
-// ---------- vision ----------
+// ---------- basic vision (optional, an added rule) ----------
+// The copied wiring has no working path from the eyes to steering for walls or self-motion, so this is
+// a simple rule added on top of the brain, like the food mark. It models two reflexes real flies have:
+// 1. Wall avoidance: the fly looks ahead and to both sides and turns toward the more open side,
+//    harder the closer a wall is in front (flies keep away from approaching walls by looking at
+//    how fast the scene grows). At a wall it turns toward the open side instead of at random.
+// 2. Optomotor reflex: when the whole scene keeps sliding one way, a fly turns against it, which
+//    steadies its heading. Here it only kicks in above a normal turning speed, so ordinary turns
+//    (including the brain's own steering toward the smell) pass, but spinning in circles is damped.
+const VIS_WALL_RANGE = 6, VIS_SIDE = 40 * Math.PI / 180, WALL_GAIN = 3, OPTO_GAIN = 1.5, OMEGA_OK = 1.5, TAU_OMEGA = 0.2;
+export function basicVision(fly, gain) {
+  const dF = fly.look(0), dL = fly.look(VIS_SIDE), dR = fly.look(-VIS_SIDE);
+  const urgency = 1 + 2 * (1 - dF / VIS_WALL_RANGE);   // 1 with open space ahead, 3 with a wall right in front
+  const wall = WALL_GAIN * urgency * (dL - dR) / VIS_WALL_RANGE;  // positive turns left, toward the open side
+  const excess = Math.sign(fly.omega) * Math.max(0, Math.abs(fly.omega) - OMEGA_OK);
+  return gain * (wall - OPTO_GAIN * excess);
+}
+
+// ---------- vision of other flies ----------
 // Other flies in view, as summed angular size (radians) on the left and right eye.
 // Walls block the view; a fly cannot see straight behind itself.
 const VIEW_RANGE = 40, BLIND_BEHIND = 20 * Math.PI / 180, FLY_HALF_LENGTH = 1.25;

@@ -64,6 +64,7 @@ Senses in the browser version:
 - **Steering adaptation.** A turn signal that never changes fades over about 3 s, like sensory adaptation. This removes each fly's built-in left/right bias.
 - **Food mark (optional, an added rule).** Flies that reach the food mark it, the mark spreads out along the corridors, and other flies turn toward it. Real fruit flies leave aggregation pheromones at food, but in the FlyWire wiring that pheromone barely reaches the steering neurons, so the turn toward the mark is added on top of the brain. It can be switched off.
 - **Flies that can't smell food.** Any number of flies can have food smell removed while still sensing the others.
+- **Basic vision (optional, an added rule, off by default).** The fly looks for walls straight ahead and 40 degrees to each side (up to 6 mm), turns toward the more open side, and at a wall turns toward the open side instead of a random 90 degrees. Like the reflex real flies use to hold a steady heading, it pushes back against rotation faster than about 1.5 rad/s, so ordinary turns pass but spinning in circles is damped. This is not the connectome's own visual pathway. Switch it on under Brain controls ("Basic vision", with a strength slider), or with `VISION=1` for `race_node.mjs`.
 
 `live/race_node.mjs` runs the same simulation in node for batch experiments, and `live/capture.mjs` records the browser view frame by frame at real speed (open the page with `#capture`).
 
@@ -80,6 +81,17 @@ One fly had its food smell removed and ran the same 16 mazes three ways.
 With only the copied wiring, being in a group doesn't help: pheromone input hardly reaches the steering neurons, and seeing another fly mostly makes a fly turn away. With the food mark added, the weaker fly usually reached the food within about 15 s of the first normal fly.
 
 Solo flies with the browser settings (16 mazes, 60 s): 14 of 16 reached the food with smell and 6 of 16 without.
+
+## Results: basic vision (one fly, 4x4 mazes, 60 s limit, 6 runs each)
+
+| Setting | Full circles per minute | Wall bumps per second | Reached the food |
+|---|---|---|---|
+| Vision off, steering 2 (default) | 2.2 | 1.7 | 1 of 6 |
+| Vision off, brain disconnected | 2.5 | 1.9 | 0 of 6 |
+| Vision on, steering 2 | 0 | 0.2 | 6 of 6 (median about 24 s) |
+| Vision on, brain disconnected | 0 | 0.2 | 6 of 6 (median about 29 s) |
+
+Without vision, the spinning comes from the random 90 degree turn at every wall bump, not from the brain: flies spin just as much with the brain disconnected. With vision on, flies reach the food even with no brain input, because following corridors explores a small maze quickly. So with vision on, success mostly shows the vision rule at work, not the connectome. Smell steering only made flies a few seconds faster, and six runs is too few to be sure even of that.
 
 ![Results](results/weak-fly-results.png)
 ![3D simulator](results/simulator-3d.png)
